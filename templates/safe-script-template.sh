@@ -15,36 +15,57 @@ Options:
 USAGE
 }
 
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    --name)
-      NAME="${2:-}"
-      shift 2
-      ;;
-    --dry-run)
-      DRY_RUN=true
-      shift
-      ;;
-    --help)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown option: $1" >&2
-      usage
-      exit 1
-      ;;
-  esac
-done
+log() {
+  printf '[safe-script-template] %s\n' "$*"
+}
 
-if [[ -z "$NAME" ]]; then
-  echo "Error: --name is required" >&2
-  usage
+die() {
+  printf 'Error: %s\n\n' "$*" >&2
+  usage >&2
   exit 1
-fi
+}
 
-if [[ "$DRY_RUN" == true ]]; then
-  echo "[dry-run] Would process: $NAME"
-else
-  echo "Processing: $NAME"
-fi
+run_cmd() {
+  if [[ "$DRY_RUN" == true ]]; then
+    printf '[dry-run]'
+    printf ' %q' "$@"
+    printf '\n'
+    return 0
+  fi
+
+  "$@"
+}
+
+parse_args() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --name)
+        [[ $# -ge 2 && -n "${2:-}" ]] || die "--name requires a value"
+        NAME="$2"
+        shift 2
+        ;;
+      --dry-run)
+        DRY_RUN=true
+        shift
+        ;;
+      --help)
+        usage
+        exit 0
+        ;;
+      *)
+        die "unknown option: $1"
+        ;;
+    esac
+  done
+
+  [[ -n "$NAME" ]] || die "--name is required"
+}
+
+main() {
+  parse_args "$@"
+
+  log "target: $NAME"
+  run_cmd mkdir -p "output/$NAME"
+}
+
+main "$@"
